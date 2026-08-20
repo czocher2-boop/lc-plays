@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<!--
+  BB28 — who is in what, and for how long.  ·  LC Plays
+  Built by Lee Czocher · leesrestatement.com
+  The chart engine below is the author's own work product, published as a rendered instance.
+  It is not offered under an open licence. See the repository README.
+  Feeds-current through Day 40 (17 August 2026).
+-->
+
+<html lang="en">
+<head>
+<meta name="description" content="Big Brother 28 alliance map — who is in what, and for how long. An L Case Chart.">
+<meta property="og:title" content="BB28 — who is in what, and for how long">
+<meta property="og:description" content="Every alliance of Big Brother 28, as a spider-web map. Feeds-current through Day 40.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://czocher2-boop.github.io/lc-plays/bb28.html">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=6, user-scalable=yes">
+<meta charset="UTF-8">
+<title>BB28 — Who Is In What, and For How Long</title>
+<style>
+  :root{
+    --ink:#22242a;
+    --claim:#d97a1c; --hop:#2361a8; --money:#1e7d46; --sub:#8a8a90; --rel:#c94f82;
+    --ui:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#e8e7e3;font-family:var(--ui);color:var(--ink);overflow:hidden}
+  body{display:flex;flex-direction:column}
+
+  /* ---------- control bar ---------- */
+  #bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 22px;background:#fff;border-bottom:1px solid #d4d3cf}
+  #bar .title{font-size:18px;font-weight:700;margin-right:4px}
+  #bar .title span{font-weight:400;color:#666;font-size:14px}
+  #tabs{display:flex;border:1px solid #c8c7c2;border-radius:9px;overflow:hidden}
+  #tabs button{border:none;border-radius:0;background:#f6f5f2;color:#555;font-size:14.5px;font-weight:600;padding:7px 15px;cursor:pointer}
+  #tabs button.active{background:#2361a8;color:#fff}
+  #tabs button:not(.active):hover{background:#ecebe6}
+  button{font-family:var(--ui);font-size:14.5px;font-weight:600;border:1px solid #c8c7c2;background:#f6f5f2;color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{background:#ecebe6}
+  #scrubwrap{display:flex;align-items:center;gap:9px;flex:1;min-width:320px}
+  #scrub{flex:1;accent-color:#2361a8;height:20px;cursor:pointer}
+  #tnow{font-size:15px;font-weight:700;min-width:88px;text-align:center;color:#2361a8}
+  label.cb{font-size:14.5px;cursor:pointer;user-select:none;white-space:nowrap}
+  label.cb input{transform:scale(1.1);margin-right:5px;accent-color:#2361a8}
+
+  /* ---------- board ---------- */
+  #boardwrap{flex:1;display:flex;align-items:flex-start;justify-content:center;overflow:hidden;padding:6px 10px;min-height:0}
+  #board{background:#fdfdfb;border:1px solid #d4d3cf;border-radius:6px}
+  svg{display:block;width:100%;height:auto}
+  svg text{font-family:var(--ui)}
+  .halo{paint-order:stroke;stroke:#fdfdfb;stroke-width:6px;stroke-linejoin:round}
+  .edge path.vis{fill:none}
+  .edge path.hit{fill:none;stroke:transparent;stroke-width:26;cursor:pointer}
+  .node{cursor:pointer}
+  .edge,.node{transition:opacity .25s}
+  .hidden{opacity:0;pointer-events:none}
+  svg.dim .edge:not(.lit){opacity:.07}
+  svg.dim .node:not(.lit){opacity:.14}
+  svg.dim .zonelayer{opacity:.3}
+
+  /* ---------- popup ---------- */
+  #panel{
+    display:none;position:fixed;width:432px;
+    overflow-y:auto;background:#fff;border:1px solid #b9b8b3;border-radius:12px;
+    box-shadow:0 12px 36px rgba(30,30,40,.28);z-index:40;padding:15px 19px 13px;
+  }
+  #panel h2{font-size:19px;margin:0 28px 3px 0;line-height:1.22}
+  #panel .pdate{font-size:13.5px;font-weight:700;color:#2361a8;margin-bottom:7px}
+  #panel .ppost{
+    margin:0 0 8px;padding:6px 11px;background:#f4f4f1;border-left:4px solid #9a9a94;
+    font-size:13px;line-height:1.45;color:#4c4c48;border-radius:0 8px 8px 0;
+  }
+  #panel .ppost .phdr{font-weight:700;display:block;color:#6b6b66;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  #panel ul{margin:4px 0 0;padding-left:19px}
+  #panel li{font-size:14.5px;line-height:1.48;margin-bottom:7px}
+  #panel li b{color:#1e7d46}
+  #panel .sect{font-size:12.5px;font-weight:700;color:#6b6b66;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 2px}
+  #panel .pflag{margin-top:9px;padding:6px 10px;background:#fdf6e3;border-left:4px solid #d9a11c;font-size:12.5px;line-height:1.4;color:#7a5b10;border-radius:0 8px 8px 0}
+  #panel .px{position:absolute;top:8px;right:10px;border:none;background:none;font-size:19px;cursor:pointer;color:#888;padding:2px 6px}
+  #panel .px:hover{color:#222}
+  #panel .em{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:#2361a8}
+
+  /* ---------- small screens: pan-and-zoom, not shrink-to-fit ---------- */
+  #panhint{display:none}
+  @media (max-width:900px){
+    #boardwrap{overflow:auto;-webkit-overflow-scrolling:touch;padding:4px;align-items:flex-start;justify-content:flex-start}
+    #board{max-width:none;flex:0 0 auto}
+    #panhint{display:block;font-size:12.5px;color:#6b6862;padding:5px 10px 0;text-align:center}
+    .bar{flex-wrap:wrap;row-gap:6px}
+    #panel{max-width:88vw!important;font-size:15px}
+  }
+  
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <div class="title">BB28 <span>· who is in what, and for how long · feeds-current through Day 40</span></div>
+  <div id="tabs">
+    <button id="tabproc" class="active">Procedural map</button>
+    <button id="tabparty">Parties &amp; counsel</button>
+  </div>
+  <div id="scrubwrap">
+    <button id="prevbtn" title="Previous event">◀</button>
+    <button id="playbtn" title="Play">▶ Play</button>
+    <button id="nextbtn" title="Next event">▶</button>
+    <span style="font-size:12.5px;color:#777">Jul 9</span>
+    <input type="range" id="scrub" min="0" max="42" value="42" step="1">
+    <span style="font-size:12.5px;color:#777">Aug 20</span>
+    <span id="tnow">Aug 20 · Day 43</span>
+  </div>
+  <label class="cb"><input type="checkbox" id="allweb" checked> Entire history</label>
+</div>
+
+<div id="panhint">Pinch to zoom · drag to pan · tap any name or numbered arrow</div>
+<div id="boardwrap"><div id="board"></div></div>
+
+<div id="panel">
+  <button class="px" onclick="closePanel()">✕</button>
+  <div id="panelbody"></div>
+</div>
+
+<script>
+/* ================== BEGIN DATA LAYER ==================
+   BIG BROTHER 28 "TIME TRIP" — alliance map, feeds-current through Day 42 (Aug 17 veto ceremony).
+   Time axis is DAYS since premiere (Jul 9, 2026 = Day 1), not months. */
+function M(mo,d){return (mo===7? d-9 : d+22);}
+const T0=M(7,9), T1=M(8,20);
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmt(x){const mo=x<=22?7:8, dd=x<=22?x+9:x-22; return MO[mo-1]+' '+dd+' · Day '+(x+1);}
+
+const ZONES=[['THE NEWBIES',690,'#8d6a10'],['THE REALITY ICONS',1650,'#1d4e87']];
+const LEGEND=[['claim','alliance formed / joined',0],['hop','flipped sides',0],
+              ['money','power or comp played',0],['sub','evicted',1]];
+const LEGEND_NOTE='①→⑱ order of events · click for details';
+const SRC='<span class="em">Live feeds. Verify at BigBrotherNetwork, Hamsterwatch, OnlineBigBrother.</span>';
+
+const NODES=[
+ /* ---- the three reality icons (right zone) ---- */
+ {id:'devens',kind:'person',x:1650,y:180,rx:150,ry:56,start:T0,end:null,
+  name:'RICK DEVENS',pname:'RICK DEVENS',psub:'Survivor: Edge of Extinction · Survivor 50 · 42, Macon GA',
+  status:[
+   '<b>Crossovers</b> — founder, with Dee. The real one.',
+   '<b>Red Corner</b> — co-founder. Built it as a FAKE alliance; it became real.',
+   '<b>Toolshed</b> — merged both of his alliances into one eight-person bloc, Jul 17.',
+   '<b>Dapper Dans</b> — member. Fractured.',
+   '<b>Wolf Pack</b> — member. He personally ended it on Day 40.',
+   '<b>Mosh Pit</b> — member. Most of them did not know his full plan.'],
+  counsel:['<b>HOH</b> — Week 2.','<b>Diamond Power of Veto</b> — won Week 2/3 from the BB Time Capsule; held it secret for four weeks; played it Day 40.'],
+  cflag:'Time Capsule "round" numbering differs between BBN and Parade by one week. '+SRC},
+
+ {id:'dee',kind:'person',x:1650,y:470,rx:145,ry:56,start:T0,end:null,
+  name:'DEE VALLADARES',pname:'DEE VALLADARES',psub:'Survivor 45 winner · Survivor 50 · The Challenge 41 · 29, Miami FL',
+  status:[
+   '<b>Crossovers</b> — founder, with Devens.',
+   '<b>Red Corner</b> — co-founder of the fake one.',
+   '<b>Toolshed · Honor Society · Café Con Leche · Wolf Pack · Mosh Pit</b> — member of each.',
+   'First person ever to play Survivor, Big Brother and The Challenge.'],
+  counsel:['<b>HOH</b> — Week 1.','<b>BB Bribe</b> — $5,000, won Week 4. Offered it to Yash in Week 6 to stay off the block. He took the money question and nominated her anyway.'],
+  cflag:'One outlet phrased the Diamond Veto as Dee’s; BBN and Gold Derby are explicit it was Devens’ power, used to save her. '+SRC},
+
+ {id:'angela',kind:'person',x:1650,y:760,rx:150,ry:54,start:T0,end:null,
+  name:'ANGELA MURRAY',pname:'ANGELA MURRAY',psub:'Big Brother 26 · 52, Syracuse UT',
+  status:[
+   '<b>Crossovers · Toolshed · Honor Society · Mosh Pit</b> — member.',
+   '<b>ON THE BLOCK</b> — Week 6, with Haley and Kamu.'],
+  counsel:['<b>Time Capsule Round 1</b> — lost; wore the "Hard-Boiled Detective" costume.',
+           '<b>Day 41</b> — accidentally revealed the vets had been working with Barrett and Drew for weeks, which is what started the Mosh Pit cracking.'],
+  cflag:SRC},
+
+ /* ---- the newbies (left zone) ---- */
+ {id:'drew',kind:'person',x:560,y:140,rx:150,ry:56,start:T0,end:null,
+  name:'DREW CAMPBELL',pname:'DREW CAMPBELL',psub:'22, Temecula CA · surgical dental assistant',
+  status:[
+   '<b>EIGHT ALLIANCES.</b> Crossovers · Toolshed · Handymen · Court Jesters · Dapper Dans · Jugglers · F.A.P. · Mosh Pit.',
+   'Named the Toolshed.',
+   'Nominated once, Week 4; won the Block Buster and saved himself.'],
+  counsel:['No houseguest this season has belonged to more alliances at once.'],cflag:SRC},
+
+ {id:'barrett',kind:'person',x:210,y:320,rx:140,ry:54,start:T0,end:null,
+  name:'BARRETT PFEIFFER',pname:'BARRETT PFEIFFER',psub:'27, Benton AR · jumbotron engineer',
+  status:['<b>Crossovers · Toolshed · Dapper Dans · Jugglers · F.A.P. · Mosh Pit</b> — member.',
+          'Nominated Week 5; survived.',
+          'Day 41 — carried Melody and Mallory’s private HOH-room talk straight to Dee.'],
+  counsel:[],cflag:SRC},
+
+ {id:'kamu',kind:'person',x:560,y:680,rx:140,ry:54,start:T0,end:null,
+  name:'KAMU KIRK',pname:'KAMU KIRK',psub:'32, Phoenix AZ · MMA fighter',
+  status:['<b>Red Corner</b> — member of the alliance that was invented to contain him.',
+          '<b>Toolshed · Handymen · Wolf Pack</b> — member.',
+          '<b>ON THE BLOCK</b> — Week 6. Put there by Devens’ Diamond Veto on Day 40. First nomination of his season.'],
+  counsel:['<b>HOH</b> — Week 3.','<b>Veto</b> — Week 5; refused to use it, saying he’d been iced out during Haley’s HOH. Chuk went home.'],
+  cflag:'No source confirms Kamu ever learned the Red Corner was built as a decoy. '+SRC},
+
+ {id:'yash',kind:'person',x:560,y:320,rx:140,ry:54,start:T0,end:null,
+  name:'YASH PATEL',pname:'YASH PATEL',psub:'24, Monroe Township NJ · financial analyst',
+  status:['<b>Dapper Dans · Wolf Pack</b> — member. Unaligned through Week 2.',
+          '<b>HOH, Week 6</b> — first HOH to put the icons on the block.'],
+  counsel:['Won the 20th-anniversary OTEV veto and left his nominations intact.',
+           'Refused Dee’s $5,000 bribe and nominated her anyway.',
+           'His HOH was gutted the same week by a power he did not know existed.'],cflag:SRC},
+
+ {id:'haley',kind:'person',x:560,y:500,rx:140,ry:54,start:T0,end:null,
+  name:'HALEY THOGMARTIN',pname:'HALEY THOGMARTIN',psub:'29, Neosho MO · telemedicine executive',
+  status:['<b>Red Corner</b> — member of the decoy.','<b>Toolshed</b> — member.',
+          '<b>HOH</b> — Week 4.','<b>ON THE BLOCK</b> — Week 6. Third nomination of her season.'],
+  counsel:['Won the Block Buster in Week 5 and saved herself.',
+           'Cast the lone vote against Barrett in Week 5.'],cflag:SRC},
+
+ {id:'melody',kind:'person',x:210,y:500,rx:135,ry:52,start:T0,end:null,
+  name:'MELODY MORRIS',pname:'MELODY MORRIS',psub:'24, Thornton CO · corporate game show host',
+  status:['<b>Court Jesters · Harmony Hotties · Littles · Four Seasons · F.A.P. · Mosh Pit</b> — member.',
+          'Nominated Weeks 2 and 4; survived both.'],
+  counsel:['<b>Time Capsule</b> — lost a round; "Lord of the Latrine" punishment.',
+           'Day 41 — worked out with Mallory that they were brought into the Mosh Pit for numbers, not for the alliance.'],cflag:SRC},
+
+ {id:'mallory',kind:'person',x:210,y:680,rx:135,ry:52,start:T0,end:null,
+  name:'MALLORY AURICHIO',pname:'MALLORY AURICHIO',psub:'24, Township of Washington NJ · rocket scientist',
+  status:['<b>Littles · F.A.P. · Mosh Pit</b> — member. One source also places her in the Honor Society.',
+          'Nominated Weeks 1 and 3; won veto Week 1 and the Block Buster Week 3.'],
+  counsel:['<b>Time Capsule</b> — lost a round; "Adam and Eve" punishment, tethered to Melody.'],
+  cflag:'Honor Society membership is disputed between two outlets. '+SRC},
+
+ {id:'lala',kind:'person',x:210,y:850,rx:124,ry:50,start:T0,end:null,
+  name:'LATRICE VERRETT',pname:'LATRICE "LALA" VERRETT',psub:'57, Kankakee IL · boutique salesperson',
+  status:['<b>Honor Society · Mamas Angels</b> — member.','<b>HOH</b> — Week 5, won on the wall.'],
+  counsel:['Told her allies that two of the three icons needed to go before jury. Neither has.'],cflag:SRC},
+
+ {id:'taylor',kind:'person',x:210,y:1020,rx:135,ry:52,start:T0,end:null,
+  name:'TAYLOR BROWN',pname:'TAYLOR BROWN',psub:'27, Deerfield Beach FL · elementary school counselor',
+  status:['<b>Honor Society</b> — member, in one version of it.','Nominated Weeks 1 and 4; won veto Week 4.'],
+  counsel:['Cast the only vote to evict Melody in Week 2.'],cflag:SRC},
+
+ /* ---- the evicted ---- */
+ {id:'ashley',kind:'person',x:910,y:500,rx:120,ry:46,start:T0,end:M(7,16),
+  name:'ASHLEY TRAIL',pname:'ASHLEY TRAIL',psub:'24, Alton IL · bartender',
+  status:['1st evicted, Jul 16, 14–0. Went up as the replacement after Mallory used the veto on herself.'],counsel:[],cflag:SRC},
+ {id:'rome',kind:'person',x:910,y:140,rx:120,ry:46,start:T0,end:M(7,23),
+  name:'ROME SEYMOUR',pname:'ROME SEYMOUR',psub:'28, Traverse City MI · pickleball coach',
+  status:['2nd evicted, Jul 23, 12–1. Backdoored by the Toolshed.','His showmance voted him out.'],counsel:[],cflag:SRC},
+ {id:'jason',kind:'person',x:910,y:880,rx:120,ry:46,start:T0,end:M(7,30),
+  name:'JASON DE PUY',pname:'JASON DE PUY',psub:'"Salina EsTitties" · 35, West Hollywood CA · drag queen',
+  status:['3rd evicted, Jul 30, 12–0 unanimous.','<b>Court Jesters · Mamas Angels · Café Con Leche · Love Triangle.</b>'],counsel:[],cflag:SRC},
+ {id:'lyric',kind:'person',x:910,y:680,rx:120,ry:46,start:T0,end:M(8,6),
+  name:'LYRIC MEDEIROS',pname:'LYRIC MEDEIROS',psub:'25, Honolulu HI · attorney',
+  status:['4th evicted, Aug 6, 8–3. The house flipped onto her about four hours before the live show.',
+          'Had a safety agreement with the HOH. Called Dee untrustworthy on the way out.'],counsel:[],cflag:SRC},
+ {id:'chuk',kind:'person',x:910,y:320,rx:120,ry:46,start:T0,end:M(8,13),
+  name:'CHUK ANYANWU',pname:'CHUK ANYANWU',psub:'27, Dallas TX · supply chain analyst',
+  status:['5th evicted, Aug 13, 9–1.','<b>Red Corner · Toolshed.</b> Never told it started as a decoy.'],counsel:[],cflag:SRC},
+
+ /* ---- alliances as forums ---- */
+ {id:'redcorner',kind:'court',x:1200,y:330,w:330,h:92,start:M(7,12),end:M(8,17),
+  name:'THE RED CORNER',pname:'THE RED CORNER',psub:'founded as a decoy, Week 1',
+  status:['Dee · Devens · Kamu · Chuk · Haley','Invented to keep the other power players in one room.','Became the real power in the house by Week 3.'],counsel:[],cflag:SRC},
+ {id:'crossovers',kind:'court',x:1650,y:980,w:310,h:92,start:M(7,12),end:M(8,17),
+  name:'THE CROSSOVERS',pname:'THE CROSSOVERS',psub:'the real one, Week 1',
+  status:['Dee · Devens · Angela · Barrett · Drew'],counsel:[],cflag:SRC},
+ {id:'toolshed',kind:'court',x:1200,y:150,w:310,h:92,start:M(7,17),end:M(8,6),
+  name:'THE TOOLSHED',pname:'THE TOOLSHED',psub:'eight people, overnight',
+  status:['Devens · Dee · Angela · Kamu · Chuk · Haley · Drew · Barrett','Formed in the HOH room the night of Jul 17. Dead within three weeks.'],counsel:[],cflag:SRC},
+ {id:'wolfpack',kind:'court',x:1200,y:510,w:300,h:88,start:M(7,31),end:M(8,17),
+  name:'THE WOLF PACK',pname:'THE WOLF PACK',psub:'the bridge between the two sides',
+  status:['Kamu · Yash · Dee · Devens','The only alliance joining newbies to icons. Its icon half ended it.'],counsel:[],cflag:SRC},
+ {id:'fap',kind:'court',x:560,y:880,w:280,h:88,start:M(8,10),end:M(8,17),
+  name:'F.A.P.',pname:'F.A.P.',psub:'"For American People"',
+  status:['Drew · Barrett · Melody · Mallory'],counsel:[],cflag:SRC},
+ {id:'moshpit',kind:'court',x:1200,y:690,w:330,h:92,start:M(8,17),end:null,
+  name:'THE MOSH PIT',pname:'THE MOSH PIT',psub:'formed Aug 17 · cracking by Aug 19',
+  status:['Devens · Dee · Angela · Barrett · Drew · Melody · Mallory','The house majority. Two of its seven already know they are the bottom.'],counsel:[],cflag:SRC},
+ {id:'dappers',kind:'court',x:1200,y:880,w:270,h:84,start:M(7,17),end:M(8,6),
+  name:'DAPPER DANS',pname:'DAPPER DANS',psub:'Week 2',
+  status:['Devens · Barrett · Drew · Yash','Fought to save Drew in Week 4, then fractured.'],counsel:[],cflag:SRC},
+ {id:'honor',kind:'court',x:560,y:1010,w:265,h:84,start:M(7,22),end:M(8,13),
+  name:'HONOR SOCIETY',pname:'HONOR SOCIETY',psub:'membership disputed',
+  status:['Angela · Dee · LaTrice · and either Taylor or Mallory, depending on the outlet','Never solid. Everyone in it had a better relationship elsewhere.'],counsel:[],cflag:'Two outlets give different fourth members. '+SRC}
+];
+
+const EVENTS=[
+ {n:1,from:'dee',to:'redcorner',color:'claim',bend:-60,t:.45,start:M(7,12),end:M(8,17),
+  d:{h:'Dee and Devens found an alliance they intend to be fake',date:'Week 1',
+  post:'Seventeen houseguests, two days in, nobody aligned.',
+  bullets:['Dee Valladares and Rick Devens create the five-person Red Corner — themselves plus Kamu Kirk, Chuk Anyanwu and Haley Thogmartin.',
+   'Purpose, per the feeds: to keep the players they see as the other power centers inside one room where they can be watched.',
+   'Devens separately tells Angela Murray and Drew Campbell that the Red Corner exists and what it is for.'],
+  flag:'No source records Kamu, Chuk or Haley ever learning it began as a decoy.'}},
+
+ {n:2,from:'devens',to:'crossovers',color:'claim',bend:55,t:.45,start:M(7,12),end:M(8,17),
+  d:{h:'And on the same nights, the one they mean',date:'Week 1',
+  post:'Red Corner running as cover.',
+  bullets:['The Crossovers: Dee, Devens, Angela Murray, Barrett Pfeiffer, Drew Campbell.',
+   'This is the alliance the two veterans actually work through for the next five weeks.']}},
+
+ {n:3,from:'dee',to:'ashley',color:'sub',dash:1,bend:40,t:.5,start:M(7,16),end:M(7,16),
+  d:{h:'First eviction',date:'Jul 16 · Week 1',
+  post:'Dee HOH. Nominees Mallory, Taylor, Yash. Mallory won veto and used it on herself.',
+  bullets:['Ashley Trail goes up as the replacement and leaves 14–0.',
+   'Yash Patel wins the first Block Buster and takes himself off the block.']}},
+
+ {n:4,from:'toolshed',to:'redcorner',color:'hop',bend:-45,t:.5,start:M(7,17),end:M(8,6),
+  d:{h:'Both alliances merge overnight into one bloc of eight',date:'Jul 17 · Week 2',
+  post:'Devens is HOH. Red Corner and Crossovers both intact and overlapping.',
+  bullets:['In the HOH room, the Red Corner and the Crossovers fold together into an eight-person alliance Drew names the Toolshed.',
+   'Devens, Dee, Angela, Kamu, Chuk, Haley, Drew, Barrett. Unified around backdooring Rome Seymour.',
+   'Every person in the house who matters is now in one alliance, which is the condition under which alliances die.']}},
+
+ {n:5,from:'devens',to:'rome',color:'sub',dash:1,bend:-70,t:.5,start:M(7,23),end:M(7,23),
+  d:{h:'Rome backdoored; his showmance votes him out',date:'Jul 23 · Week 2',
+  post:'Toolshed one week old, holding.',
+  bullets:['Devens, as HOH, wins the veto and pulls Lyric Medeiros off the block after she promises never to nominate him. Rome goes up in her place.',
+   'Rome Seymour leaves 12–1. Lyric — who had exchanged "I love you"s with him inside the first week — votes to evict him.',
+   'Taylor Brown casts the lone vote the other way.']}},
+
+ {n:6,from:'devens',to:'wolfpack',color:'money',bend:120,t:.5,start:M(7,23),end:M(8,17),
+  d:{h:'Devens quietly wins the Diamond Power of Veto',date:'Week 2/3 · BB Time Capsule',
+  post:'Toolshed intact; Devens just ran the Rome backdoor.',
+  bullets:['A Time Capsule round returns the Diamond Power of Veto, a power from BB4: remove any nominee and personally name the replacement.',
+   'Devens wins it and tells almost nobody. It stays in his pocket for four weeks.',
+   'Reported valid for six weeks from the win.'],
+  flag:'BBN and Parade number the Time Capsule rounds one week apart.'}},
+
+ {n:7,from:'kamu',to:'jason',color:'sub',dash:1,bend:60,t:.5,start:M(7,30),end:M(7,30),
+  d:{h:'Unanimous',date:'Jul 30 · Week 3',
+  post:'Kamu HOH. Nominees LaTrice, Lyric, Mallory.',
+  bullets:['Lyric wins veto and uses it on herself; Jason De Puy goes up in her place and leaves 12–0.',
+   'Mallory wins the Block Buster.']}},
+
+ {n:8,from:'honor',to:'dee',color:'claim',bend:-80,t:.45,start:M(7,22),end:M(8,13),
+  d:{h:'The Honor Society, briefly',date:'Jul 22 · Week 2/3',
+  post:'Toolshed beginning to strain.',
+  bullets:['Angela, Dee, LaTrice, and a fourth member the outlets disagree about — either Taylor Brown or Mallory Aurichio.',
+   'It never becomes anyone’s first loyalty and fades without a rupture.'],
+  flag:'Fourth member disputed between EntertainmentNow and BigBrotherNetwork.'}},
+
+ {n:9,from:'redcorner',to:'toolshed',color:'hop',bend:70,t:.5,start:M(8,1),end:M(8,6),
+  d:{h:'The Toolshed falls apart and the decoy becomes the priority',date:'Weeks 3–4',
+  post:'Rome gone; eight-person alliance without a target.',
+  bullets:['With the unifying target evicted, Drew and Barrett drift to the edge of the group.',
+   'The veterans decide their real priority is the Red Corner — the alliance they built as a decoy five weeks earlier.',
+   'By Week 4 the Toolshed is described as having largely fallen apart, and Drew is on the block.']}},
+
+ {n:10,from:'haley',to:'drew',color:'money',bend:-40,t:.5,start:M(8,3),end:M(8,6),
+  d:{h:'Haley’s HOH; Drew saves himself',date:'Week 4',
+  post:'Toolshed collapsing.',
+  bullets:['Haley Thogmartin nominates Drew, Melody and Taylor. Taylor wins the veto and uses it on himself.',
+   'Drew wins the Block Buster on a puzzle and comes off the block.']}},
+
+ {n:11,from:'dee',to:'lyric',color:'sub',dash:1,bend:-90,t:.5,start:M(8,6),end:M(8,6),
+  d:{h:'The house flips four hours before the live show',date:'Aug 6 · Week 4',
+  post:'Melody is the target and has been all week.',
+  bullets:['Devens and Dee turn the vote onto Lyric Medeiros roughly four hours before the eviction, bringing Angela, Barrett, Mallory, Drew, Taylor and LaTrice with them.',
+   'Lyric had a safety agreement with the HOH. She leaves 8–3.',
+   'In her exit interview she calls Dee untrustworthy. The lie told to cover this flip detonates two days later.']}},
+
+ {n:12,from:'angela',to:'haley',color:'hop',bend:50,t:.5,start:M(8,8),end:M(8,13),
+  d:{h:'Angela’s meltdown',date:'~Aug 8 · Week 5',
+  post:'Lyric evicted on a flip the house is still lying about.',
+  bullets:['Angela approaches Haley to confess how she voted. Haley pushes back and Angela erupts — witnesses describe it as incomprehensible in stretches.',
+   'It pulls in Kamu, Dee and Yash. Producers cut the feeds during it.',
+   'It ends whatever the icons still had with the Red Corner’s surviving members.'],
+  flag:'One outlet describes the underlying lie as concerning a vote to evict Melody rather than Lyric.'}},
+
+ {n:13,from:'kamu',to:'chuk',color:'sub',dash:1,bend:-55,t:.5,start:M(8,13),end:M(8,13),
+  d:{h:'Kamu holds the veto out of spite and his own ally goes home',date:'Aug 13 · Week 5',
+  post:'LaTrice HOH; nominees Barrett, Chuk, Haley.',
+  bullets:['Kamu Kirk wins the Power of Veto and declines to use it, saying he was frozen out during Haley’s HOH the week before.',
+   'Chuk Anyanwu — Red Corner, Toolshed, and Kamu’s own final two — is evicted 9–1. Haley casts the lone vote the other way.',
+   'LaTrice tells her allies that two of the three icons need to go before jury.']}},
+
+ {n:14,from:'yash',to:'dee',color:'claim',bend:-100,t:.42,start:M(8,15),end:M(8,17),
+  d:{h:'A first-time HOH puts both veterans on the block',date:'Aug 14–15 · Week 6',
+  post:'Wolf Pack — Kamu, Yash, Dee, Devens — is the only thing joining the two sides of the house.',
+  bullets:['Yash Patel wins his first HOH and nominates Angela Murray, Dee Valladares and Haley Thogmartin.',
+   'It is the first time Angela or Dee has been on the block in thirty-nine days.',
+   'Yash then wins the OTEV veto and leaves his nominations exactly as they are.']}},
+
+ {n:15,from:'dee',to:'yash',color:'money',bend:45,t:.5,start:M(8,16),end:M(8,17),
+  d:{h:'Dee offers the HOH five thousand dollars',date:'Week 6',
+  post:'Dee nominated for the first time this season.',
+  bullets:['Dee plays the BB Bribe she won in Week 4 and offers Yash $5,000 not to nominate her.',
+   'He nominates her anyway.']}},
+
+ {n:16,from:'moshpit',to:'crossovers',color:'claim',bend:-60,t:.48,start:M(8,17),end:null,
+  d:{h:'The Mosh Pit',date:'Aug 17 · Day 40',
+  post:'Block set. Devens still holding a power nobody has seen.',
+  bullets:['The Crossovers absorb the two F.A.P. women — Melody Morris and Mallory Aurichio — into a seven-person majority: Devens, Dee, Angela, Barrett, Drew, Melody, Mallory.',
+   'Built to control the Week 6 eviction once Devens’ secret power fires.',
+   'Most of its members do not know what that power is.']}},
+
+ {n:17,from:'devens',to:'kamu',color:'money',bend:80,t:.45,start:M(8,17),end:null,
+  d:{h:'The Diamond Veto fires and takes the HOH’s week with it',date:'Aug 17 · Day 40',
+  post:'Nominees Angela, Dee, Haley. Yash has left his own nominations standing.',
+  bullets:['At the veto meeting Devens reveals the Diamond Power of Veto he has held since Week 2, removes Dee from the block, and personally names Kamu Kirk the replacement.',
+   'It is Kamu’s first nomination in six weeks. The feeds record his side as blindsided; Dee sits with him within minutes to smooth it over.',
+   'It ends the Wolf Pack — the alliance’s two veterans against its two newbies.',
+   'Yash keeps campaigning, by one account unaware he no longer has the votes.'],
+  flag:'Aired on the Wednesday Aug 19 broadcast; happened on the feeds Aug 17.'}},
+
+ {n:18,from:'melody',to:'moshpit',color:'hop',bend:-70,t:.55,start:M(8,19),end:null,
+  d:{h:'Two days old and already cracking',date:'Aug 18–19',
+  post:'Mosh Pit is the house majority and holds the votes for tonight.',
+  bullets:['Barrett carries Melody and Mallory’s private HOH-room conversation straight to Dee.',
+   'Angela lets slip that the veterans have been working with Barrett and Drew for weeks.',
+   'Melody and Mallory conclude the Mosh Pit was never F.A.P. joining the icons — it was the Crossovers picking up two extra numbers. They are weighing a flip, though probably not this week.'],
+  flag:'Live feeds only. Not yet aired as of Aug 20.'}}
+];
+
+const RELS=[
+ {from:'dee',to:'devens',lines:['the spine of the season;','a duo inside every alliance','either has ever joined']},
+ {from:'dee',to:'angela',lines:['final two —','though Dee prioritizes Devens']},
+ {from:'kamu',to:'haley',lines:['a deal;','both on the block together']},
+ {from:'kamu',to:'chuk',lines:['final two;','he let Chuk go home']},
+ {from:'drew',to:'barrett',lines:['"The Jugglers"']},
+ {from:'drew',to:'kamu',lines:['"The Handymen";','now on opposite sides']},
+ {from:'drew',to:'melody',lines:['solid two-person','relationship']},
+ {from:'melody',to:'mallory',lines:['the bottom of the Mosh Pit,','and they know it']},
+ {from:'rome',to:'lyric',lines:['the only showmance;','she voted him out']},
+ {from:'lala',to:'taylor',lines:['a duo, never a deal']}
+];
+
+/* ================== END DATA LAYER ==================
+   RENDERER — do not modify below when mapping a new case. */
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const W=1920,H=1080,CX=940,CY=500,BORDER=1380;
+const RAW={claim:'#d97a1c',hop:'#2361a8',money:'#1e7d46',sub:'#8a8a90',rel:'#c94f82'};
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+const byId={};NODES.forEach(n=>byId[n.id]=n);
+
+function cub(p0,p1,p2,p3,t){const u=1-t;return u*u*u*p0+3*u*u*t*p1+3*u*t*t*p2+t*t*t*p3;}
+function splitLeft(P,t){
+  const L=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+  const [p0,p1,p2,p3]=P;
+  const a=L(p0,p1,t),b=L(p1,p2,t),c=L(p2,p3,t);
+  const d=L(a,b,t),e=L(b,c,t),f=L(d,e,t);
+  return [p0,a,d,f];
+}
+function splitRight(P,t){
+  const L=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+  const [p0,p1,p2,p3]=P;
+  const a=L(p0,p1,t),b=L(p1,p2,t),c=L(p2,p3,t);
+  const d=L(a,b,t),e=L(b,c,t),f=L(d,e,t);
+  return [f,e,c,p3];
+}
+function inside(n,x,y,pad){
+  if(n.kind==='person'){
+    const dx=(x-n.x)/(n.rx+pad),dy=(y-n.y)/(n.ry+pad);
+    return dx*dx+dy*dy<=1;
+  }
+  return x>=n.x-n.w/2-pad&&x<=n.x+n.w/2+pad&&y>=n.y-n.h/2-pad&&y<=n.y+n.h/2+pad;
+}
+function edgePath(a,b,bend){
+  const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  const px=mx+(CX-mx)*.45,py=my+(CY-my)*.45;
+  const dx=b.x-a.x,dy=b.y-a.y,L2=Math.hypot(dx,dy)||1,nx=-dy/L2,ny=dx/L2;
+  let P=[[a.x,a.y],
+         [a.x+(px-a.x)*.7+nx*bend, a.y+(py-a.y)*.7+ny*bend],
+         [b.x+(px-b.x)*.7+nx*bend, b.y+(py-b.y)*.7+ny*bend],
+         [b.x,b.y]];
+  const pt=t=>[cub(P[0][0],P[1][0],P[2][0],P[3][0],t),cub(P[0][1],P[1][1],P[2][1],P[3][1],t)];
+  let tS=0;for(let t=0;t<=.5;t+=.005){const q=pt(t);if(!inside(a,q[0],q[1],8)){tS=t;break;}}
+  let tE=1;for(let t=1;t>=.5;t-=.005){const q=pt(t);if(!inside(b,q[0],q[1],10)){tE=t;break;}}
+  let Q=splitRight(P,tS);
+  Q=splitLeft(Q,(tE-tS)/(1-tS));
+  return {d:`M${Q[0][0].toFixed(1)},${Q[0][1].toFixed(1)} C${Q[1][0].toFixed(1)},${Q[1][1].toFixed(1)} ${Q[2][0].toFixed(1)},${Q[2][1].toFixed(1)} ${Q[3][0].toFixed(1)},${Q[3][1].toFixed(1)}`,
+          mid:t=>pt(t)};
+}
+
+const boardDiv=document.getElementById('board');
+const svg=el('svg',{viewBox:`0 0 ${W} ${H}`},boardDiv);
+const defs=el('defs',{},svg);
+Object.keys(RAW).forEach(k=>{
+  const m=el('marker',{id:'arr_'+k,viewBox:'0 0 12 12',refX:'10',refY:'6',
+    markerWidth:'5.5',markerHeight:'5.5',markerUnits:'strokeWidth',orient:'auto'},defs);
+  el('path',{d:'M0.5,0.5 L11.5,6 L0.5,11.5 L3.5,6 Z',fill:RAW[k]},m);
+});
+
+/* fit the board to the available window space (16:9) */
+function fitBoard(){
+  const bw=document.getElementById('boardwrap');
+  /* small screens: don't shrink to fit — give it a readable fixed width and let the wrap pan */
+  if(window.innerWidth<=900){
+    boardDiv.style.width=(window.innerWidth<=560?1250:1500)+'px';
+    boardDiv.style.height=((window.innerWidth<=560?1250:1500)*H/W)+'px';
+    return;
+  }
+  boardDiv.style.height='';
+  const availW=bw.clientWidth-22, availH=bw.clientHeight-14;
+  const w=Math.min(availW,availH*(W/H));
+  boardDiv.style.width=w+'px';
+}
+window.addEventListener('resize',fitBoard);
+
+/* ---------- procedural layer ---------- */
+const gProc=el('g',{},svg);
+const zoneL=el('g',{class:'zonelayer'},gProc);
+el('rect',{x:0,y:0,width:BORDER,height:H,fill:'rgba(214,167,60,0.07)'},zoneL);
+el('rect',{x:BORDER,y:0,width:W-BORDER,height:H,fill:'rgba(35,97,168,0.055)'},zoneL);
+el('line',{x1:BORDER,y1:0,x2:BORDER,y2:H,stroke:'#9a9588','stroke-width':2.5,'stroke-dasharray':'14 10',opacity:.6},zoneL);
+ZONES.forEach(z=>{
+  const t=el('text',{x:z[1],y:64,'text-anchor':'middle','font-size':34,'font-weight':'800',fill:z[2],class:'halo','letter-spacing':'.04em'},zoneL);
+  t.textContent=z[0];
+});
+const lg=el('g',{class:'zonelayer'},gProc);
+el('rect',{x:36,y:96,width:308,height:178,rx:10,fill:'rgba(255,255,255,.92)',stroke:'#c8c7c2'},lg);
+LEGEND
+.forEach((k,i)=>{
+  el('line',{x1:56,y1:126+i*34,x2:106,y2:126+i*34,stroke:RAW[k[0]],'stroke-width':5,
+    'stroke-dasharray':k[2]?'8 7':'none','marker-end':`url(#arr_${k[0]})`},lg);
+  const t=el('text',{x:124,y:132+i*34,'font-size':17},lg);
+  t.textContent=k[1];
+});
+const ln=el('text',{x:56,y:262,'font-size':16,'font-weight':'700',fill:'#2361a8'},lg);
+ln.textContent=LEGEND_NOTE;
+
+const procEdgeG=el('g',{},gProc);
+const procNodeG=el('g',{},gProc);
+
+/* ---------- parties layer ---------- */
+const gParty=el('g',{},svg);
+const partyEdgeG=el('g',{},gParty);
+const partyNodeG=el('g',{},gParty);
+const plg=el('g',{},gParty);
+el('rect',{x:36,y:96,width:400,height:100,rx:10,fill:'rgba(255,255,255,.92)',stroke:'#c8c7c2'},plg);
+el('line',{x1:56,y1:130,x2:106,y2:130,stroke:RAW.rel,'stroke-width':5},plg);
+const pt1=el('text',{x:124,y:136,'font-size':17},plg);
+pt1.textContent='alliances, deals and showmances';
+const pt2=el('text',{x:56,y:172,'font-size':16,'font-weight':'700',fill:'#c94f82'},plg);
+pt2.textContent='Click a name for their alliances';
+const ptt=el('text',{x:960,y:64,'text-anchor':'middle','font-size':34,'font-weight':'800',fill:'#a33e68',class:'halo','letter-spacing':'.04em'},gParty);
+ptt.textContent='WHO IS ATTACHED TO WHOM';
+
+/* ---------- nodes ---------- */
+const nodeEls={proc:{},party:{}};
+function drawNode(n,layer,parent){
+  const g=el('g',{class:'node'},parent);
+  const party=layer==='party';
+  if(n.kind==='person'){
+    el('ellipse',{cx:n.x,cy:n.y,rx:n.rx,ry:n.ry,fill:'#fff',stroke:party?RAW.rel:'#3a3d45','stroke-width':3},g);
+    const nm=party?(n.pname||n.name):n.name;
+    const subtxt=party?n.psub:n.sub;
+    const t=el('text',{x:n.x,y:n.y+(subtxt?-4:8),'text-anchor':'middle',
+      'font-size':n.id==='anna'?30:24,'font-weight':'800',class:'halo'},g);
+    t.textContent=nm;
+    if(subtxt){
+      const s=el('text',{x:n.x,y:n.y+24,'text-anchor':'middle','font-size':17,fill:'#5a5d66',class:'halo'},g);
+      s.innerHTML=subtxt;
+    }
+  }else{
+    el('rect',{x:n.x-n.w/2,y:n.y-n.h/2,width:n.w,height:n.h,rx:12,fill:'#f4f6fa',stroke:'#3a3d45','stroke-width':3},g);
+    const t=el('text',{x:n.x,y:n.y-3,'text-anchor':'middle','font-size':22,'font-weight':'800'},g);
+    t.textContent=n.name;
+    const s=el('text',{x:n.x,y:n.y+24,'text-anchor':'middle','font-size':16,fill:'#5a5d66'},g);
+    s.textContent=n.sub;
+  }
+  nodeEls[layer][n.id]=g;
+  return g;
+}
+NODES.forEach(n=>{
+  const gp=drawNode(n,'proc',procNodeG);
+  gp.addEventListener('mouseenter',()=>spotNode('proc',n.id));
+  gp.addEventListener('mouseleave',unspot);
+  if(n.status)gp.addEventListener('click',ev=>{ev.stopPropagation();openCard(statusHTML(n),n.x,n.y);});
+  if(n.kind==='person'){
+    const g=drawNode(n,'party',partyNodeG);
+    g.addEventListener('click',ev=>{ev.stopPropagation();openCard(partyHTML(n),n.x,n.y);});
+  }
+});
+function spotNode(layer,id){
+  const lit=[nodeEls[layer][id]];
+  (layer==='proc'?procEdges:partyEdges).forEach(({a,b,g})=>{
+    if(a.id===id||b.id===id){lit.push(g,nodeEls[layer][a.id],nodeEls[layer][b.id]);}
+  });
+  spot(lit);
+}
+
+/* ---------- procedural edges ---------- */
+const procEdges=[];
+EVENTS.forEach(e=>{
+  const a=byId[e.from],b=byId[e.to];
+  const g=el('g',{class:'edge'},procEdgeG);
+  const ep=edgePath(a,b,e.bend||0);
+  el('path',{d:ep.d,class:'vis',stroke:RAW[e.color],'stroke-width':4,'stroke-linecap':'round',
+    'stroke-dasharray':e.dash?'10 9':'none','marker-end':`url(#arr_${e.color})`,opacity:.9},g);
+  const lp=ep.mid(e.t??.5);
+  el('circle',{cx:lp[0],cy:lp[1],r:20,fill:'#fff',stroke:RAW[e.color],'stroke-width':3},g);
+  const nt=el('text',{x:lp[0],y:lp[1]+8,'text-anchor':'middle','font-size':22,'font-weight':'800',fill:RAW[e.color]},g);
+  nt.textContent=e.n;
+  const hit=el('path',{d:ep.d,class:'hit'},g);
+  hit.addEventListener('mouseenter',()=>spot([g,nodeEls.proc[a.id],nodeEls.proc[b.id]]));
+  hit.addEventListener('mouseleave',unspot);
+  hit.addEventListener('click',ev=>{ev.stopPropagation();openCard(eventHTML(e),lp[0],lp[1]);});
+  procEdges.push({e,g,a,b,lp});
+});
+
+/* ---------- party edges ---------- */
+const partyEdges=[];
+RELS.forEach(r=>{
+  const a=byId[r.from],b=byId[r.to];
+  const g=el('g',{class:'edge'},partyEdgeG);
+  const ep=edgePath(a,b,20);
+  el('path',{d:ep.d,class:'vis',stroke:RAW.rel,'stroke-width':4,'stroke-linecap':'round'},g);
+  const lp=ep.mid(.5);
+  r.lines.forEach((ln2,i)=>{
+    const t=el('text',{x:lp[0],y:lp[1]-6+i*22,'text-anchor':'middle','font-size':18,'font-weight':'700',fill:'#a33e68',class:'halo'},g);
+    t.textContent=ln2;
+  });
+  partyEdges.push({g,a,b});
+});
+
+/* ---------- spotlight ---------- */
+function spot(els){svg.classList.add('dim');els.forEach(x=>x&&x.classList.add('lit'));}
+function unspot(){svg.classList.remove('dim');svg.querySelectorAll('.lit').forEach(x=>x.classList.remove('lit'));}
+
+/* ---------- popup ---------- */
+const panel=document.getElementById('panel'),pbody=document.getElementById('panelbody');
+function eventHTML(e){
+  const d=e.d;
+  return `<h2>${e.n}. ${d.h}</h2><div class="pdate">${d.date}</div>
+   ${d.post?`<div class="ppost"><span class="phdr">Where the game stood</span>${d.post}</div>`:''}
+   <ul>${d.bullets.map(x=>`<li>${x}</li>`).join('')}</ul>
+   ${d.flag?`<div class="pflag">⚑ ${d.flag}</div>`:''}`;
+}
+function statusHTML(n){
+  if(!n.status)return '';
+  return `<h2>${n.pname||n.name}</h2>
+   <div class="sect">Alliances</div>
+   <ul>${n.status.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+}
+function partyHTML(n){
+  return `<h2>${n.pname||n.name}</h2>
+   <div class="sect">Alliances</div>
+   <ul>${n.status.map(x=>`<li>${x}</li>`).join('')}</ul>
+   <div class="sect">Comps, powers and moments</div>
+   <ul>${n.counsel.map(x=>`<li>${x}</li>`).join('')}</ul>
+   ${n.cflag?`<div class="pflag">⚑ ${n.cflag}</div>`:''}`;
+}
+/* position near clicked element; clamp using the popup's MEASURED height */
+function openCard(html,sx,sy){
+  pbody.innerHTML=html;
+  panel.style.display='block';
+  const r=svg.getBoundingClientRect();
+  const px=r.left+sx/W*r.width, py=r.top+sy/H*r.height;
+  const vw=window.innerWidth, vh=window.innerHeight;
+  panel.style.maxHeight=(vh-96)+'px';
+  let left=px+28;
+  if(left+444>vw-8)left=px-28-436;
+  left=Math.max(8,Math.min(left,vw-444));
+  panel.style.left=left+'px';
+  panel.style.top='0px';                     /* place to measure true height */
+  const h=panel.offsetHeight;
+  let top=py-Math.min(120,h/3);
+  top=Math.max(52,Math.min(top,vh-h-10));
+  panel.style.top=top+'px';
+  panel.scrollTop=0;
+}
+function closePanel(){panel.style.display='none';}
+window.closePanel=closePanel;
+document.body.addEventListener('click',e=>{if(!panel.contains(e.target))closePanel();});
+
+/* ---------- time filter ---------- */
+const scrub=document.getElementById('scrub'),tnow=document.getElementById('tnow'),
+      allweb=document.getElementById('allweb');
+function visAt(item,t){return item.start<=t&&(item.end==null||item.end>=t);}
+function applyTime(){
+  const t=+scrub.value,all=allweb.checked;
+  tnow.textContent=fmt(t);
+  const touched={};
+  procEdges.forEach(({e,g,a,b})=>{
+    const on=all||visAt(e,t);
+    g.classList.toggle('hidden',!on);
+    if(on){touched[a.id]=1;touched[b.id]=1;}
+  });
+  NODES.forEach(n=>{
+    const on=all||visAt(n,t)||touched[n.id];
+    nodeEls.proc[n.id].classList.toggle('hidden',!on);
+  });
+}
+scrub.addEventListener('input',()=>{allweb.checked=false;applyTime();});
+allweb.addEventListener('change',applyTime);
+
+const starts=[...new Set(EVENTS.map(e=>e.start))].sort((x,y)=>x-y);
+function openEventAt(t){
+  const pe=procEdges.find(({e})=>e.start===t);
+  if(pe)openCard(eventHTML(pe.e),pe.lp[0],pe.lp[1]);
+}
+document.getElementById('nextbtn').addEventListener('click',ev=>{
+  ev.stopPropagation();allweb.checked=false;
+  const t=+scrub.value;
+  const nx=starts.find(s=>s>t);
+  scrub.value=nx!=null?nx:T1;applyTime();openEventAt(+scrub.value);
+});
+document.getElementById('prevbtn').addEventListener('click',ev=>{
+  ev.stopPropagation();allweb.checked=false;
+  const t=+scrub.value;
+  const pv=[...starts].reverse().find(s=>s<t);
+  scrub.value=pv!=null?pv:T0;applyTime();openEventAt(+scrub.value);
+});
+let timer=null;
+document.getElementById('playbtn').addEventListener('click',function(ev){
+  ev.stopPropagation();
+  if(timer){clearInterval(timer);timer=null;this.textContent='▶ Play';return;}
+  allweb.checked=false;closePanel();
+  if(+scrub.value>=T1)scrub.value=T0;
+  this.textContent='❚❚ Pause';
+  timer=setInterval(()=>{
+    scrub.value=+scrub.value+1;applyTime();
+    if(+scrub.value>=T1){clearInterval(timer);timer=null;
+      document.getElementById('playbtn').textContent='▶ Play';}
+  },110);
+});
+
+/* ---------- view tabs ---------- */
+let partyMode=false;
+const tabproc=document.getElementById('tabproc'),tabparty=document.getElementById('tabparty');
+function setView(){
+  gProc.style.display=partyMode?'none':'';
+  gParty.style.display=partyMode?'':'none';
+  document.getElementById('scrubwrap').style.visibility=partyMode?'hidden':'visible';
+  allweb.parentElement.style.visibility=partyMode?'hidden':'visible';
+  tabproc.classList.toggle('active',!partyMode);
+  tabparty.classList.toggle('active',partyMode);
+  closePanel();unspot();
+}
+tabproc.addEventListener('click',ev=>{ev.stopPropagation();partyMode=false;setView();});
+tabparty.addEventListener('click',ev=>{ev.stopPropagation();partyMode=true;setView();});
+
+setView();
+applyTime();
+fitBoard();
+})();
+</script>
+</body>
+</html>
